@@ -1,0 +1,6 @@
+node_modules
+npm-debug.log
+.env
+user_cache/*.json
+user_cache/*.pkl
+user_cache/server.log

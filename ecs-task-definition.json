@@ -1,0 +1,61 @@
+{
+  "family": "clickthepal-task",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::YOUR_ACCOUNT_ID:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::YOUR_ACCOUNT_ID:role/clickthepal-task-role",
+  "containerDefinitions": [
+    {
+      "name": "backend",
+      "image": "YOUR_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/clickthepal-backend:latest",
+      "essential": true,
+      "portMappings": [{"containerPort": 8787, "protocol": "tcp"}],
+      "environment": [
+        {"name": "PORT", "value": "8787"},
+        {"name": "AWS_REGION", "value": "us-east-1"},
+        {"name": "S3_BUCKET", "value": "YOUR_S3_BUCKET"},
+        {"name": "EVENTS_PREFIX", "value": ""},
+        {"name": "CACHE_DIR", "value": "user_cache"},
+        {"name": "CORS_ORIGIN", "value": "YOUR_DOMAIN"}
+      ],
+      "secrets": [
+        {"name": "JWT_SECRET", "valueFrom": "arn:aws:ssm:us-east-1:YOUR_ACCOUNT_ID:parameter/clickthepal/jwt-secret"},
+        {"name": "SHARED_PASSWORD", "valueFrom": "arn:aws:ssm:us-east-1:YOUR_ACCOUNT_ID:parameter/clickthepal/shared-password"},
+        {"name": "ADMIN_PASSWORD", "valueFrom": "arn:aws:ssm:us-east-1:YOUR_ACCOUNT_ID:parameter/clickthepal/admin-password"},
+        {"name": "ADMIN_PHONE", "valueFrom": "arn:aws:ssm:us-east-1:YOUR_ACCOUNT_ID:parameter/clickthepal/admin-phone"}
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/clickthepal-backend",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "backend"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:8787/api/events || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 60
+      }
+    },
+    {
+      "name": "frontend",
+      "image": "YOUR_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/clickthepal-frontend:latest",
+      "essential": true,
+      "portMappings": [{"containerPort": 80, "protocol": "tcp"}],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/clickthepal-frontend",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "frontend"
+        }
+      },
+      "dependsOn": [{"containerName": "backend", "condition": "HEALTHY"}]
+    }
+  ]
+}
